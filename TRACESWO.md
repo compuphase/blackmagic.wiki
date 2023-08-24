@@ -6,7 +6,7 @@ The original Black Magic Probe only supports Manchester mode (at the time of wri
 
 ## Rationale
 
-The original implementation works, but it does exhibit hang-ups for which I have been unable to pinpoint the cause. Hang-ups appear to occur more often for bit rates above 100 kbps than for slower rates. The code is convoluted, whilst Manchester is a simple protocol.
+The original implementation works, but it does exhibit seemingly random hang-ups. I have been unable to pinpoint the cause for this. The hang-ups appear to occur more often for bit rates above 100 kbps than for slower rates. The code is convoluted, whilst Manchester is a simple protocol.
 
 I set out to reimplement it as a state machine. The original code has state too, but it is buried in combinations of variables. The goals were rubustness and performance. Whatever you throw at the decoder, it should recover after an idle period. I set this "recovery idle time" to 0.5 ms, but that is a fairly arbitrary choice.
 
