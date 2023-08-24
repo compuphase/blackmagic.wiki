@@ -23,10 +23,12 @@ The motivation for the ring buffer is that, if there is only one producer (that 
 
 ## Performance
 
-According to my measurements, maximum bit rate is roughly 300 kbps. Manchester needs a clock rate at double the bit rate; thus the *maximum* clock would be 600 kHz.
+On the average, the ISR take 1.2 &mu;s. The clock for Manchester should therefore not exceed 800 kHz. The Manchester protocol has two clocks per bit, so the bit rate is half of the clock; meaning that the **maximum** bitrate is 400 kbps.
+
+Note that the protocol has a byte overhead per packet, and a packet has a payload of 1 to 4 bytes. The naive implementation for SWO tracing that almost every blog, article and book is using, uses single-byte payloads &mdash; thus halving the *effective* data rate. See my book [Embedded Debugging with the Black Magic Probe](https://github.com/compuphase/Black-Magic-Probe-Book) for a more efficient routine to transmit trace messages.
 
 ## Further work
 
 Higher performance may be achieved by increasing the tolerance in time deviations. With this, I mean the tolerance of transitions coming later or earlier than when they are theoretically expected. In this implementation, I chose a tolerance 12.5% of the bit period. A transition that comes more than 12.5% too early or too late, moves the decoder into `ERROR` state.
 
-So, for every theoretical timestamp where a transition is expected, there is a margin around it. As said, currently this margin is +/- 12.5% of the but period. If you were to relax the tolerance to 25% of the bit period, the "acceptance" margins around the theoretical timestamps for the transitions touch. There is no more gap between the margins; hence, there is no period in which a transition is invalid (it is either accepted as an early/delayed "start-of-bit" or accepted as an earle/delayed "halfway" transition). Thus, the `ERROR` state gets redundant, and the calculations to determine the criterions for the `ERROR` state are redundant as well. So the code can be simplified, and run a little faster as a consequence.
+So... for every theoretical timestamp where a transition is expected, there is a margin around it. As said, currently this margin is +/- 12.5% of the bit period. If you were to relax the tolerance to 25% of the bit period, the "acceptance" margins around the theoretical timestamps for the transitions touch. There is no more gap between the margins; hence, there is no period in which a transition is invalid (it is either accepted as an early/delayed "start-of-bit" or accepted as an earle/delayed "halfway" transition). Thus, the `ERROR` state gets redundant, and the calculations to determine the criterions for the `ERROR` state are redundant as well. So the code can be simplified, and run a little faster as a consequence.
