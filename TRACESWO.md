@@ -14,7 +14,7 @@ I set out to reimplement it as a state machine. The original code has state too,
 
 The decoder is a state machine that acts on the transitions of the TRACESWO pin. On the Black Magic Probe, this pin is connected to GPIO pin 6 of port A ("PA6"). An external interrupt is set on this pin, for both rising and falling edges. Precision time-stamps are also needed, for which we use the cycle counter (`CYCCNT`, DWT unit).
 
-> ![traceswo](https://github.com/compuphase/blackmagic/assets/11457347/7f70abb8-7f07-4ea4-9d3f-c81f215b871c)
+<div align="center"><img src="https://github.com/compuphase/blackmagic/assets/11457347/7f70abb8-7f07-4ea4-9d3f-c81f215b871c" width="450"></div>
 
 The TRACESWO pin is idle low. A sequence starts with a start bit, which is a 1 bit. For this variant of Manchester encoding, the "1" bit has a falling transition (high to low) halfway the bit, and a "0" bit has a rising transition (low to high) halfway. So the start bit has a falling transition, but it comes from idle (already "low"). Therefore, the pin must first go high on the start of the bit (otherwise, it cannot drop to low halfway). The ISR for PA6, when coming from `IDLE`, takes a timestamp for the rising edge on the start and the falling edge halfway the start bit. From that, it calculates the clock period and the criterions for decoding the next transition stream.
 
