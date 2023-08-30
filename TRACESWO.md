@@ -28,7 +28,7 @@ The motivation for the ring buffer is that, if there is only one producer (that 
 
 ## Performance
 
-On the average, the ISR take 1.2 &mu;s. The clock for Manchester should therefore not exceed 800 kHz. The Manchester protocol has two clocks per bit, so the bit rate is half of the clock; meaning that the **maximum** bitrate is 400 kbps.
+On the average, the ISR takes 1.2 &mu;s. The clock for Manchester should therefore not exceed 800 kHz. The Manchester protocol has two clocks per bit, so the bit rate is half of the clock; meaning that the **maximum** bitrate is 400 kbps.
 
 Note that the protocol has a byte overhead per packet, and a packet has a payload of 1 to 4 bytes. The naive implementation for SWO tracing that almost every blog, article and book is using, uses single-byte payloads &mdash; thus halving the *effective* data rate. See my book [Embedded Debugging with the Black Magic Probe](https://github.com/compuphase/Black-Magic-Probe-Book) for a more efficient routine to transmit trace messages.
 
@@ -36,6 +36,6 @@ Note that the protocol has a byte overhead per packet, and a packet has a payloa
 
 Higher performance may be achieved by increasing the tolerance in time deviations. With this, I mean the tolerance of transitions coming later or earlier than when they are theoretically expected. This refers to the "margins" that I mentioned, and the red bars in the graph. In this implementation, I chose the margin as 12.5% of the bit period. A transition that comes more than 12.5% too early or too late, moves the decoder into `ERROR` state.
 
-So... if you were to relax the tolerance to 25% of the bit period, the red bars in the graph would touch. There is then no more gap between the margins; hence, there is no period in which a transition is *invalid* (it is either accepted as an early/delayed "start-of-bit" or accepted as an earle/delayed "halfway" transition). Thus, the `ERROR` state gets redundant, and the calculations to determine the criterions for the `ERROR` state are redundant as well. So the code can be simplified, and run a little faster as a consequence.
+So... if you were to relax the tolerance to 25% of the bit period, the red bars in the graph would touch. There is then no more gap between the margins; hence, there is no period in which a transition is *invalid* (it is either accepted as an early/delayed "start-of-bit" or accepted as an early/delayed "halfway" transition). Thus, the `ERROR` state gets redundant, and the calculations to determine the criterions for the `ERROR` state are redundant as well. So the code can be simplified, and run a little faster as a consequence.
 
-Another check that eats cycles is that for the buffer overrun condition. With the current data rate limit of 400 kbps (and with the assumption that `traceswo_flush()` is indeed called every millisecond), the ring buffer will only hold 40 bytes maximum.
+Another check that eats cycles is that for the buffer overrun condition. With the current data rate limit of 400 kbps (and with the assumption that `traceswo_flush()` is indeed called every millisecond), the ring buffer will only hold 40 bytes maximum. Since the ring buffer is 128 bytes right now, checking for a buffer overflow seems redundant.
