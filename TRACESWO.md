@@ -24,15 +24,29 @@ Assuming no errors, the ISR for PA6 decodes the bits, collects these into bytes 
 
 `trace_buf_drain()` already existed in the original implementation, but `traceswo_flush()` is new. This function (`traceswo_flush()`) must be called on a regular basis (otherwise, transfers will never start). It is currently called from the "systick" ISR. In firmware releases up to 1.9.1, the systick interrupt runs at 100 Hz, which is rather slow. Therefore, I changed this to 1 kHz. There is already a merged PR ([PR #1536](https://github.com/blackmagic-debug/blackmagic/pull/1536)) in the "mainline" (development line) of the original project that increases the sysreq clock to 1 kHz too.
 
+### Notes on the state machine
+A manchester decoder has state, there is no way around it (it may be obscured in other criterions, but any Manchester decoder is either busy handling the start bit and deriving the clock frequency, or busy decoding bits). If you look at the the source of [`exti9_5_isr()`](https://github.com/compuphase/blackmagic/blob/c4b40168cf9d8d3f53f3e27c5d41443e89ee2086/src/platforms/stm32/traceswo.c#L200C6-L200C17), you will note that the handling of the four states share very little code. Specifically, the lines near the top of the function:
+```
+uint32_t timestamp = read_cycle_counter();  /* the timestamp */
+uint32_t deltatime = timestamp - sync_mark; /* unsigned arithmetic is required, to handle wrap-around */
+```
+and a line at the end of the function:
+```
+__exti_reset_request(EXTI6);
+```
+
+With so little code shared, what you want to to jump right-away to the section that is relevant for the current state. Without explicit state, `if` blocks for doing what is relevant will be dispersed in the code &mdash; making the code more difficult to follow and potentially slower (see the section on "further work" at the bottom of this page, for more on this).
+
+### Notes on the ring buffer
 The motivation for the ring buffer is that, if there is only one producer (that writes data into the buffer) and one consumer (that reads &amp; removes data), a ring buffer is a non-locking data structure. That means that no critical sections or semaphores are needed to protect against race conditions. However, there are actually two routines that transfer data from the ring buffer to USB, `traceswo_flush()` and `trace_buf_drain()`, so technically we have *two* consumers. Therefore, the core routine that reads from the ring buffer is protected against nested execution.
 
 ## Performance
-
-On the average, the ISR takes a little less than 1.1 &mu;s. The clock for Manchester should therefore not exceed 900 kHz. The Manchester protocol has two clocks per bit, so the bit rate is half of the clock; meaning that the **absolute maximum** bitrate would be 450 kbps. But then, the microcontroller would be full-time busy handling interrupts, having no time for any other processing. In a more realistic scenario, a bitrate of 300 kbps is achievable.
+On the average, the ISR takes 1 &mu;s, with a peak of around 1.3 &mu;s. The clock for Manchester should therefore not exceed 900 kHz. The Manchester protocol has two clocks per bit, so the bit rate is half of the clock; meaning that the **absolute maximum** bitrate would be 450 kbps. But then, the microcontroller would be full-time busy handling interrupts, having no time for any other processing. In a more realistic scenario, a bitrate of 300 kbps is achievable.
 
 Note that the protocol has a byte overhead per packet, and a packet has a payload of 1 to 4 bytes. The naive implementation for SWO tracing that almost every blog, article and book is using, uses single-byte payloads &mdash; thus halving the *effective* data rate. See my book [Embedded Debugging with the Black Magic Probe](https://github.com/compuphase/Black-Magic-Probe-Book) for a more efficient routine to transmit trace messages.
 
 ## Considerations for further work
+The code only uses simple operations (no division, for example). I therefore believe that its performance is bound by the wait states for reading the instructions from Flash memory. When that is the case, two principles to optimize performance are 1) keep the code compact, and 2) don't branch. The first is obvious: the more compact the code, the less there is to read from Flash. The second is because of the pipeline in the ARM Cortex architecture and the prefetch buffer in the STM32 microcontrollers. These are flushed on a branch.
 
 Higher performance may be achieved by increasing the tolerance in time deviations. With this, I mean the tolerance of transitions coming later or earlier than when they are theoretically expected. This refers to the "margins" that I mentioned, and the red bars in the graph. In this implementation, I chose the margin as &pm;12.5% of the bit period. A transition that comes more than 12.5% too early or too late, moves the decoder into `ERROR` state.
 
